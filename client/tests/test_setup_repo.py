@@ -88,16 +88,10 @@ def fake_prompter(secrets: list[str], answers: list[str] | None = None, interact
     return prompter, out_lines, asked
 
 
-def write_addon_manifest(repo: Path, version: str) -> None:
-    (repo / "blender/model3d").mkdir(parents=True, exist_ok=True)
-    (repo / "blender/model3d/blender_manifest.toml").write_text(
-        f'id = "model3d"\nversion = "{version}"\n', encoding="utf-8"
-    )
-
-
 def test_pins_come_from_the_recipe() -> None:
     assert setup_repo.UNIRIG_COMMIT == recipe.UNIRIG_COMMIT
     assert setup_repo.HUNYUAN_COMMIT == recipe.HUNYUAN_COMMIT
+    assert setup_repo.QWEN_COMMIT == recipe.QWEN_COMMIT
 
 
 def test_no_driver_stops_before_anything(tmp_path: Path) -> None:
@@ -139,17 +133,45 @@ def test_linux_steps_in_order(tmp_path: Path) -> None:
         "cuda-toolkit", "hunyuan-source", "engine-env", "inpaint", "dev-tools", "weights",
         "unirig-source", "unirig-env", "unirig-weights",
         "trellis-source", "trellis-env", "trellis-weights",
-        "blender", "blender-addon",
+        "voice-source", "voice-env", "voice-weights",
     ]
 
 
 def test_no_rig_and_no_trellis_drop_their_steps(tmp_path: Path) -> None:
-    options = setup_repo.Options(rig=False, trellis=False)
+    options = setup_repo.Options(rig=False, trellis=False, voice=False)
     steps = setup_repo.build_steps(tmp_path, "linux", options, fake_probes())
     assert step_ids(steps) == [
         "cuda-toolkit", "hunyuan-source", "engine-env", "inpaint", "dev-tools", "weights",
-        "blender", "blender-addon",
     ]
+
+
+def test_no_voice_drops_voice_steps(tmp_path: Path) -> None:
+    options = setup_repo.Options(voice=False)
+    steps = setup_repo.build_steps(tmp_path, "linux", options, fake_probes())
+    assert "voice-source" not in step_ids(steps)
+    assert "voice-env" not in step_ids(steps)
+    assert "voice-weights" not in step_ids(steps)
+
+
+# US-01 / AC-01
+def test_plan_has_no_blender_addon_step(tmp_path: Path) -> None:
+    steps = setup_repo.build_steps(tmp_path, "linux", setup_repo.Options(), fake_probes())
+    assert "blender-addon" not in step_ids(steps)
+
+
+# US-01 / AC-03
+@pytest.mark.parametrize("flag", [["--no-blender-addon"], ["--blender-bin", "/usr/bin/blender"]])
+def test_blender_addon_options_are_gone(tmp_path: Path, flag: list[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        setup_repo.main(
+            ["--dry-run", *flag],
+            repo=tmp_path,
+            platform="linux",
+            probes=fake_probes(),
+            runner=lambda command, log: None,
+            prompter=setup_repo.NO_PROMPT,
+        )
+    assert exit_info.value.code != 0
 
 
 def test_finished_steps_report_done(tmp_path: Path) -> None:
@@ -297,6 +319,11 @@ def test_scripts_have_the_right_line_endings() -> None:
 
 
 def test_dev_tools_syncs_every_project_keeping_packages(tmp_path: Path) -> None:
+    for project in ("contracts", "engine", "client", "packaging"):
+        (tmp_path / project).mkdir(parents=True)
+        (tmp_path / project / "pyproject.toml").write_text(
+            f'[project]\nname = "{project}"\n\n[dependency-groups]\ndev = ["pytest"]\n', encoding="utf-8"
+        )
     env = {"UV_PYTHON": "3.11", "PATH": "/usr/bin"}
     step = setup_repo.dev_tools_step(tmp_path, env)
     commands: list[Command] = []
@@ -304,12 +331,42 @@ def test_dev_tools_syncs_every_project_keeping_packages(tmp_path: Path) -> None:
     assert step.id == "dev-tools"
     assert [(command.argv, command.cwd, command.env) for command in commands] == [
         (["uv", "sync", "--frozen", "--inexact"], tmp_path / project, env)
-        for project in ("contracts", "engine", "client", "blender", "packaging")
+        for project in ("contracts", "engine", "client", "packaging")
     ]
 
 
+# US-01 / AC-01
+def test_dev_tools_skips_absent_projects(tmp_path: Path) -> None:
+    for project in ("contracts", "engine", "client", "packaging"):
+        (tmp_path / project).mkdir(parents=True)
+        (tmp_path / project / "pyproject.toml").write_text(
+            f'[project]\nname = "{project}"\n\n[dependency-groups]\ndev = ["pytest"]\n', encoding="utf-8"
+        )
+    env = {"UV_PYTHON": "3.11", "PATH": "/usr/bin"}
+    step = setup_repo.dev_tools_step(tmp_path, env)
+    commands: list[Command] = []
+    step.run(setup_repo.Context(repo=tmp_path, log=lambda line: None, runner=lambda c, log: commands.append(c)))
+    assert [(command.argv, command.cwd, command.env) for command in commands] == [
+        (["uv", "sync", "--frozen", "--inexact"], tmp_path / project, env)
+        for project in ("contracts", "engine", "client", "packaging")
+    ]
+
+
+# US-01 / AC-02
+def test_dev_tools_done_ignores_absent_projects(tmp_path: Path) -> None:
+    for project in ("contracts", "engine", "client", "packaging"):
+        (tmp_path / project).mkdir(parents=True)
+        (tmp_path / project / "pyproject.toml").write_text(
+            f'[project]\nname = "{project}"\n\n[dependency-groups]\ndev = ["pytest"]\n', encoding="utf-8"
+        )
+        site = tmp_path / project / ".venv/lib/python3.11/site-packages"
+        site.mkdir(parents=True)
+        (site / "pytest-8.3.0.dist-info").mkdir()
+    assert setup_repo.dev_tools_step(tmp_path, {}).done() is True
+
+
 def test_dev_tools_done_only_when_every_dev_package_is_present(tmp_path: Path) -> None:
-    for project in ("contracts", "engine", "client", "blender", "packaging"):
+    for project in ("contracts", "engine", "client", "packaging"):
         names = ['"pytest"', '"pytest-qt>=4.4"'] if project == "client" else ['"pytest"']
         deps = ", ".join(names)
         (tmp_path / project).mkdir(parents=True)
@@ -326,7 +383,7 @@ def test_dev_tools_done_only_when_every_dev_package_is_present(tmp_path: Path) -
 
 
 def test_dev_tools_done_finds_packages_for_any_python(tmp_path: Path) -> None:
-    for project in ("contracts", "engine", "client", "blender", "packaging"):
+    for project in ("contracts", "engine", "client", "packaging"):
         deps = '"pytest", "pytest-qt"' if project == "client" else '"pytest"'
         (tmp_path / project).mkdir(parents=True)
         (tmp_path / project / "pyproject.toml").write_text(
@@ -430,62 +487,21 @@ def test_save_token_tightens_an_existing_file(tmp_path: Path) -> None:
     assert stat.S_IMODE(os.stat(token_path).st_mode) == 0o600
 
 
-def test_blender_done_needs_the_pinned_release(tmp_path: Path) -> None:
-    write_addon_manifest(tmp_path, "0.1.0")
-    blender = setup_repo.blender_steps(tmp_path, setup_repo.Options(blender_config=tmp_path / "cfg"))[0]
-    assert blender.id == "blender"
-    assert blender.done() is False
-    binary = tmp_path / "vendor/blender/blender"
-    binary.parent.mkdir(parents=True)
-    binary.write_text("", encoding="utf-8")
-    marker = tmp_path / "vendor/blender/.model3d-release"
-    marker.write_text("4.5.14", encoding="utf-8")
-    assert blender.done() is False
-    marker.write_text("4.5.15", encoding="utf-8")
-    assert blender.done() is True
+def test_trellis_weights_script_downloads_the_shape_encoder() -> None:
+    # US-01 / AC-01
+    assert "ckpts/shape_enc_next_dc_f16c32_fp16.*" in setup_repo.TRELLIS_WEIGHTS_SCRIPT
 
 
-def test_blender_checksum_mismatch_deletes_only_the_archive(tmp_path: Path) -> None:
-    write_addon_manifest(tmp_path, "0.1.0")
-    downloads = tmp_path / "data/downloads"
-    downloads.mkdir(parents=True)
-    archive = downloads / "blender-4.5.15-linux-x64.tar.xz"
-    archive.write_bytes(b"not blender")
-    keep = downloads / "keep.txt"
-    keep.write_text("keep", encoding="utf-8")
-    blender = setup_repo.blender_steps(tmp_path, setup_repo.Options(blender_config=tmp_path / "cfg"))[0]
-    with pytest.raises(setup_repo.CommandFailed):
-        blender.run(setup_repo.Context(repo=tmp_path, log=lambda line: None, runner=lambda c, log: None))
-    assert not archive.exists()
-    assert keep.read_text(encoding="utf-8") == "keep"
-    assert not (tmp_path / "vendor").exists()
+def test_trellis_weights_done_requires_the_shape_encoder(tmp_path: Path) -> None:
+    # US-01 / AC-02, AC-03
+    snapshot = tmp_path / "data/hf/hub/models--microsoft--TRELLIS.2-4B/snapshots/abc/ckpts"
+    snapshot.mkdir(parents=True)
+    dino = tmp_path / "data/hf/hub/models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/abc"
+    dino.mkdir(parents=True)
+    (snapshot / "slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors").touch()
+    (snapshot / "slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors").touch()
+    (dino / "model.safetensors").touch()
+    assert setup_repo.trellis_weights_done(tmp_path) is False
 
-
-def test_blender_addon_builds_then_installs(tmp_path: Path) -> None:
-    write_addon_manifest(tmp_path, "0.1.0")
-    addon = setup_repo.blender_steps(tmp_path, setup_repo.Options(blender_config=tmp_path / "cfg"))[1]
-    commands: list[Command] = []
-    addon.run(setup_repo.Context(repo=tmp_path, log=lambda line: None, runner=lambda c, log: commands.append(c)))
-    blender = str(tmp_path / "vendor/blender/blender")
-    assert [command.argv for command in commands] == [
-        [
-            blender, "--command", "extension", "build",
-            "--source-dir", str(tmp_path / "blender/model3d"),
-            "--output-dir", str(tmp_path / "data/downloads"),
-        ],
-        [
-            blender, "--command", "extension", "install-file", "-r", "user_default",
-            "-e", str(tmp_path / "data/downloads" / "model3d-0.1.0.zip"),
-        ],
-    ]
-
-
-def test_blender_addon_done_matches_the_source_version(tmp_path: Path) -> None:
-    write_addon_manifest(tmp_path, "0.1.0")
-    addon = setup_repo.blender_steps(tmp_path, setup_repo.Options(blender_config=tmp_path / "cfg"))[1]
-    installed = tmp_path / "cfg/4.5/extensions/user_default/model3d/blender_manifest.toml"
-    installed.parent.mkdir(parents=True)
-    installed.write_text('id = "model3d"\nversion = "0.0.9"\n', encoding="utf-8")
-    assert addon.done() is False
-    installed.write_text('id = "model3d"\nversion = "0.1.0"\n', encoding="utf-8")
-    assert addon.done() is True
+    (snapshot / "shape_enc_next_dc_f16c32_fp16.safetensors").touch()
+    assert setup_repo.trellis_weights_done(tmp_path) is True

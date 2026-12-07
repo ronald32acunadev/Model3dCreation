@@ -1,4 +1,4 @@
-"""Installs what Model3D needs inside this repository: the engine, its models, UniRig, TRELLIS.2, Blender, and the test tools.
+"""Installs what Model3D needs inside this repository: the engine, its models, UniRig, TRELLIS.2, the voice stage, and the test tools.
 
 The wrapper scripts in this folder prepare uv and client/.venv, then run this file with the
 client's Python. The pins come from the client's install recipe, so this script and the
@@ -28,11 +28,14 @@ from model3d_client.setup.recipe import (
     PATCH,
     PYG_WHEELS,
     PYTORCH_INDEX,
+    QWEN_COMMIT,
+    QWEN_TARBALL,
     REALESRGAN_URL,
     UNIRIG_CHECKPOINTS,
     UNIRIG_COMMIT,
     UNIRIG_TARBALL,
     UNIRIG_WEIGHTS_SCRIPT,
+    VOICE_WEIGHTS_SCRIPT,
     WEIGHTS_SCRIPT,
 )
 from model3d_client.setup.runner import Command, StepContext
@@ -59,7 +62,7 @@ MIN_FREE_BYTES = 100 * 10**9
 RETRY_ATTEMPTS = 5
 RETRY_PAUSE_S = 20.0
 ENGINE_VENV = Path("engine/.venv")
-DEV_PROJECTS = ("contracts", "engine", "client", "blender", "packaging")
+DEV_PROJECTS = ("contracts", "engine", "client", "packaging")
 TRELLIS_DIR = Path("vendor/TRELLIS.2")
 TRELLIS_COMMIT = "75fbf0183001ed9876c8dbb35de6b68552ee08bd"
 TRELLIS_URL = "https://github.com/microsoft/TRELLIS.2.git"
@@ -78,12 +81,13 @@ TRELLIS_PACKAGES = (
     "safetensors", "huggingface_hub",
     "git+https://github.com/EasternJournalist/utils3d.git@9a4eb15e4021b67b12c460c7057d642626897ec8",
 )
+# shape_enc is needed by the sharper-texture pass (engine texturing_weights_reason).
 TRELLIS_WEIGHTS_SCRIPT = """\
 from huggingface_hub import snapshot_download as get
 get("microsoft/TRELLIS.2-4B", allow_patterns=[
     "*.json", "ckpts/ss_flow_img_dit_1_3B_64_bf16.*", "ckpts/slat_flow_img2shape_dit_1_3B_*",
     "ckpts/slat_flow_imgshape2tex_dit_1_3B_*", "ckpts/shape_dec_next_dc_f16c32_fp16.*",
-    "ckpts/tex_dec_next_dc_f16c32_fp16.*"])
+    "ckpts/shape_enc_next_dc_f16c32_fp16.*", "ckpts/tex_dec_next_dc_f16c32_fp16.*"])
 get("microsoft/TRELLIS-image-large", allow_patterns=["ckpts/ss_dec_conv3d_16l8_fp16.*", "pipeline.json"])
 """
 DINOV3_REPO = "facebook/dinov3-vitl16-pretrain-lvd1689m"
@@ -95,13 +99,6 @@ DINOV3_SKIPPED = (
     "DINOv3 needs Hugging Face access: request it at https://huggingface.co/facebook/dinov3-vitl16-pretrain-lvd1689m, "
     "then run this script again in a terminal to paste your token (or run `engine/.venv/bin/huggingface-cli login`)."
 )
-BLENDER_VERSION = "4.5.15"
-BLENDER_SERIES = "4.5"
-BLENDER_URL = "https://download.blender.org/release/Blender4.5/blender-4.5.15-linux-x64.tar.xz"
-BLENDER_SHA256 = "0d2b8bb2efe97e6c8eb57de6b7322f8800e1984e3125b60decca5f6771e4773e"
-BLENDER_DIR = Path("vendor/blender")
-BLENDER_MARKER = ".model3d-release"
-ADDON_DIR = Path("blender/model3d")
 NO_DRIVER = (
     "NVIDIA driver not found: install the driver from https://www.nvidia.com/drivers and reboot, "
     "then run this script again"
@@ -145,17 +142,13 @@ class Probes:
     token_valid: Callable[[str], bool] = _never_valid
 
 
-def _default_blender_config() -> Path:
-    return Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config")) / "blender"
-
-
 @dataclass(frozen=True)
 class Options:
     rig: bool = True
     trellis: bool = True
+    voice: bool = True
     home: Path = field(default_factory=Path.home)
     cpu_count: int = field(default_factory=lambda: os.cpu_count() or 1)
-    blender_config: Path = field(default_factory=_default_blender_config)
 
 
 @dataclass(frozen=True)
@@ -531,6 +524,7 @@ def trellis_weights_done(repo: Path) -> bool:
     return (
         _exists(hf, "models--microsoft--TRELLIS.2-4B/snapshots/*/ckpts/slat_flow_img2shape_dit_1_3B_1024_bf16.safetensors")
         and _exists(hf, "models--microsoft--TRELLIS.2-4B/snapshots/*/ckpts/slat_flow_imgshape2tex_dit_1_3B_1024_bf16.safetensors")
+        and _exists(hf, "models--microsoft--TRELLIS.2-4B/snapshots/*/ckpts/shape_enc_next_dc_f16c32_fp16.safetensors")
         and _exists(hf, "models--facebook--dinov3-vitl16-pretrain-lvd1689m/snapshots/*/model.safetensors")
     )
 
@@ -546,8 +540,12 @@ def dev_requirements(repo: Path, project: str) -> list[str]:
 
 
 def dev_tools_step(repo: Path, env: dict[str, str]) -> Step:
+    def present_projects() -> list[str]:
+        # A project folder counts as present only when it has a pyproject.toml file.
+        return [project for project in DEV_PROJECTS if (repo / project / "pyproject.toml").is_file()]
+
     def done() -> bool:
-        for project in DEV_PROJECTS:
+        for project in present_projects():
             folders = list((repo / project / ".venv").glob("lib/python3*/site-packages"))
             if not folders:
                 return False
@@ -559,74 +557,10 @@ def dev_tools_step(repo: Path, env: dict[str, str]) -> Step:
         return True
 
     def run(ctx: Context) -> None:
-        for project in DEV_PROJECTS:
+        for project in present_projects():
             ctx.run(Command(["uv", "sync", "--frozen", "--inexact"], cwd=repo / project, env=env))
 
     return Step("dev-tools", "Test tools", done, run)
-
-
-def sha256_of(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def blender_steps(repo: Path, options: Options) -> list[Step]:
-    blender_dir = repo / BLENDER_DIR
-    archive = repo / "data/downloads" / f"blender-{BLENDER_VERSION}-linux-x64.tar.xz"
-    marker = blender_dir / BLENDER_MARKER
-    manifest = repo / ADDON_DIR / "blender_manifest.toml"
-
-    def install_done() -> bool:
-        return (
-            (blender_dir / "blender").is_file()
-            and marker.is_file()
-            and marker.read_text(encoding="utf-8").strip() == BLENDER_VERSION
-        )
-
-    def install(ctx: Context) -> None:
-        download(BLENDER_URL, archive, ctx.step_context())
-        if sha256_of(archive) != BLENDER_SHA256:
-            archive.unlink()
-            raise CommandFailed(
-                f"{archive.name} does not match its published SHA-256; it was deleted, "
-                "run the script again to download it again"
-            )
-        extract_tarball(archive, blender_dir, ctx.step_context())
-        marker.write_text(BLENDER_VERSION, encoding="utf-8")
-
-    def addon_identity() -> tuple[str, str]:
-        data = tomllib.loads(manifest.read_bytes().decode("utf-8"))
-        return data["id"], data["version"]
-
-    def addon_done() -> bool:
-        if not manifest.is_file():
-            return False
-        addon_id, version = addon_identity()
-        installed = options.blender_config / BLENDER_SERIES / "extensions/user_default" / addon_id / "blender_manifest.toml"
-        return installed.is_file() and tomllib.loads(installed.read_bytes().decode("utf-8")).get("version") == version
-
-    def addon_install(ctx: Context) -> None:
-        addon_id, version = addon_identity()
-        blender = str(blender_dir / "blender")
-        out_dir = repo / "data/downloads"
-        ctx.run(Command(
-            [blender, "--command", "extension", "build", "--source-dir", str(repo / ADDON_DIR),
-             "--output-dir", str(out_dir)],
-            cwd=repo,
-        ))
-        ctx.run(Command(
-            [blender, "--command", "extension", "install-file", "-r", "user_default", "-e",
-             str(out_dir / f"{addon_id}-{version}.zip")],
-            cwd=repo,
-        ))
-
-    return [
-        Step("blender", f"Blender {BLENDER_VERSION}", install_done, install),
-        Step("blender-addon", "Blender add-on", addon_done, addon_install),
-    ]
 
 
 def save_token(path: Path, token: str) -> None:
@@ -666,6 +600,45 @@ def request_hf_access(repo_id: str, probes: Probes, prompter: Prompter, token_pa
     return True
 
 
+def voice_steps(repo: Path, platform: str, env: dict[str, str]) -> list[Step]:
+    qwen = repo / "vendor/Qwen3-TTS"
+    venv = qwen / ".venv"
+    python = venv_python(venv, platform)
+    archive = repo / "data/downloads" / f"qwen3-tts-{QWEN_COMMIT}.tar.gz"
+
+    def pip(*args: str) -> Command:
+        return Command(["uv", "pip", "install", "--python", ".venv", *args], cwd=qwen, env=env)
+
+    def fetch(ctx: Context) -> None:
+        step = ctx.step_context()
+        download(QWEN_TARBALL, archive, step)
+        extract_tarball(archive, qwen, step)
+
+    def install_env(ctx: Context) -> None:
+        if not python.exists():
+            ctx.run(Command(["uv", "venv", "--python", "3.11", ".venv"], cwd=qwen, env=env))
+        ctx.run(pip("torch==2.9.1", "torchvision==0.24.1", "torchaudio==2.9.1", "--index-url", PYTORCH_INDEX))
+        ctx.run(pip("qwen-tts", "soundfile", "librosa", "transformers", "huggingface_hub"))
+
+    def fetch_weights(ctx: Context) -> None:
+        run_retried(ctx, Command([str(python), "-c", VOICE_WEIGHTS_SCRIPT], cwd=repo, env=env))
+
+    def weights_done() -> bool:
+        hf = repo / "data/hf"
+        return (
+            _exists(hf, "hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-VoiceDesign/snapshots/*")
+            and _exists(hf, "hub/models--Qwen--Qwen3-TTS-12Hz-1.7B-Base/snapshots/*")
+            and _exists(hf, "hub/models--openai--whisper-large-v3-turbo/snapshots/*")
+        )
+
+    return [
+        Step("voice-source", "Qwen3-TTS source", lambda: (qwen / "README.md").is_file() or (qwen / "setup.py").is_file(), fetch),
+        Step("voice-env", "Voice environment",
+             lambda: python.is_file() and _exists(site_packages(venv, platform), "qwen_tts*"), install_env),
+        Step("voice-weights", "Voice weights", weights_done, fetch_weights),
+    ]
+
+
 def build_steps(repo: Path, platform: str, options: Options, probes: Probes) -> list[Step]:
     if platform == "macos":
         return []
@@ -686,7 +659,8 @@ def build_steps(repo: Path, platform: str, options: Options, probes: Probes) -> 
             steps += rig_steps(repo, platform, env)
         if options.trellis:
             steps += trellis_steps(repo, env, probes)
-        steps += blender_steps(repo, options)
+        if options.voice:
+            steps += voice_steps(repo, platform, env)
         return steps
     steps = [hunyuan_step(repo), weights_only_step(repo, env)]
     if not engine_allowed(repo, platform):
@@ -805,13 +779,18 @@ def main(argv: list[str] | None = None, *, repo: Path | None = None, platform: s
     parser.add_argument("--dry-run", action="store_true", help="print the plan and change nothing")
     parser.add_argument("--no-rig", action="store_true", help="skip UniRig")
     parser.add_argument("--no-trellis", action="store_true", help="skip TRELLIS.2")
+    parser.add_argument("--no-voice", action="store_true", help="skip Qwen3-TTS and Whisper voice stage")
     args = parser.parse_args(argv)
     repo = repo or Path(__file__).resolve().parents[2]
     system = platform or PLATFORMS.get(sys.platform)
     if system is None:
         print(f"Unsupported system: {sys.platform}", file=sys.stderr)
         return 2
-    options = Options(rig=not args.no_rig, trellis=not args.no_trellis)
+    options = Options(
+        rig=not args.no_rig,
+        trellis=not args.no_trellis,
+        voice=not args.no_voice,
+    )
     probes = probes or real_probes(options.home / TOKEN_RELATIVE)
     problems = preflight(repo, system, probes)
     if problems:
@@ -821,6 +800,9 @@ def main(argv: list[str] | None = None, *, repo: Path | None = None, platform: s
     if system == "macos":
         print(MACOS_DONE)
         return 0
+    if not args.dry_run:
+        for folder in ("data/setup-logs", "data/downloads", "data/hf", "data/u2net"):
+            (repo / folder).mkdir(parents=True, exist_ok=True)
     if prompter is None:
         prompter = real_prompter()
     if (not args.dry_run and system == "linux" and options.trellis and not trellis_weights_done(repo)
@@ -842,8 +824,6 @@ def main(argv: list[str] | None = None, *, repo: Path | None = None, platform: s
             (repo / "data/repo-xdg-config").mkdir(parents=True, exist_ok=True)
         print("Start the app from the repository root with:")
         print(start_command(repo, os.environ, system, options, trellis_ready))
-        print("Run the Blender tests with:")
-        print('cd blender && PATH="$PWD/../vendor/blender:$PATH" uv run pytest -m blender')
     return 0
 
 
