@@ -104,5 +104,5 @@ install.json
 # Local agent tooling
 # ==============================================================================
 .codegraph/
-.context/
 .atl/
+.context/
