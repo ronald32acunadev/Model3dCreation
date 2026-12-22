@@ -1,6 +1,6 @@
 # GitHub Repository Branding and Icon Refresh
 
-Status: US-01..US-03 approved 2026-12-22 ("SI todas de una").
+Status: US-01..US-03 approved 2026-12-22 ("SI todas de una"). US-02 and US-03 complete; US-01 blocked on AC-03 by pre-existing non-executable mode (`100644`) on `packaging/deb/build.sh` (direct `bash packaging/deb/build.sh` verified).
 Execution mode: All stories.
 Target repository: `ronald32acunadev/Model3dCreation`.
 Branch: `feature/github-branding`.
@@ -32,6 +32,8 @@ Exclusions:
 
 ## US-01: Update project icon assets and Debian desktop icon
 
+**Status: Blocked (AC-01 and AC-02 passed; AC-03 blocked by pre-existing `100644` file mode on `packaging/deb/build.sh`).** Commit: `1f96fa8`.
+
 As a visitor and desktop user, I want the repository and Linux `.deb` package to use the new minimalist Model3D icon and a ready-to-upload GitHub social preview, so that the project has a consistent visual identity everywhere.
 
 Dependencies: User-supplied 1024 × 1024 icon image and existing `packaging/` test suite.
@@ -45,6 +47,8 @@ Acceptance criteria:
 ---
 
 ## US-02: Update GitHub repository description and topics
+
+**Status: Complete.** (Remote GitHub repository metadata updated directly via `gh repo edit`.)
 
 As a visitor browsing or searching GitHub, I want the `ronald32acunadev/Model3dCreation` About section to have a clear English description and accurate topics, so that I immediately understand the app's capabilities and tech stack.
 
@@ -62,6 +66,8 @@ Acceptance criteria:
 ---
 
 ## US-03: Align README headings and visual palette with the new icon
+
+**Status: Complete.**
 
 As a reader of `README.md`, I want the centered logo, badges, Mermaid diagram, and section headings to reflect the new icon's indigo, periwinkle, off-white, and cool-gray palette while keeping the rest of the documentation clean and readable in both light and dark GitHub themes.
 
@@ -82,12 +88,12 @@ Documentation, visual assets, and repository metadata only. Automated verificati
 
 | Story / criterion or change-related regression risk | Test file and test name, or reproducible manual procedure | Observed result and evidence |
 | --- | --- | --- |
-| `US-01 / AC-01` | Inspect `docs/assets/model3d-logo.jpg` and `docs/assets/model3d-social.jpg` via Python Pillow for exact dimensions, aspect ratio, file size (< 1 MB), and edge background color (`#111216`). | Pending |
-| `US-01 / AC-02` | Validate `packaging/deb/model3d.svg` as well-formed XML/SVG (`xml.etree.ElementTree`) and visually inspect rendered SVG geometry and palette. | Pending |
-| `US-01 / AC-03` | Run `(cd packaging && uv run pytest)` to confirm `.deb` icon packaging and `.desktop` entry checks pass. | Pending |
-| `US-02 / AC-01` | Run `gh repo view ronald32acunadev/Model3dCreation --json description,homepageUrl,repositoryTopics` and compare against approved metadata. | Pending |
-| `US-02 / AC-02` | Confirm `homepageUrl` unchanged and map each topic to verified repository files. | Pending |
-| `US-03 / AC-01` | Validate `docs/assets/model3d-heading.svg` XML and palette; verify heading accents appear on headings only with no `<style>` or `style=""` attributes in `README.md`. | Pending |
-| `US-03 / AC-02` | Inspect `README.md` header image path, alt text, badge hex colors, and Mermaid `themeVariables` against `theme.py` and the icon palette. | Pending |
-| `US-03 / AC-03` | Run a verification script checking all relative paths, image paths, `docs/Api/README.md` link, and TOC heading anchors in `README.md`; check Mermaid syntax. | Pending |
-| `US-03 / AC-04` | Cross-check package versions (`pyproject.toml`), scripts, and `update-readme` best-practices checklist items (`C1–C7`, `S1–S5`, `L1–L7`). | Pending |
+| `US-01 / AC-01` | Inspect `docs/assets/model3d-logo.jpg` and `docs/assets/model3d-social.jpg` via Python Pillow for exact dimensions, aspect ratio, file size (< 1 MB), and edge background color (`#111216`). | **Passed.** `model3d-logo.jpg`: `512 × 512`, `28,697` bytes; `model3d-social.jpg`: `1280 × 640`, `28,676` bytes (< 1 MB), edge pixel `(17, 18, 22)` (`#111216`), visually verified with zero cropping. |
+| `US-01 / AC-02` | Validate `packaging/deb/model3d.svg` as well-formed XML/SVG (`xml.etree.ElementTree`) and visually inspect rendered SVG geometry and palette. | **Passed.** Valid XML/SVG; rendered to 256 × 256 PNG via `PySide6.QtSvg.QSvgRenderer` and visually verified against the supplied icon. |
+| `US-01 / AC-03` | Run `(cd packaging && uv run pytest)` to confirm `.deb` icon packaging and `.desktop` entry checks pass. | **Blocked (pre-existing repo issue).** `uv run pytest` failed at fixture setup (`PermissionError: [Errno 13] Permission denied: packaging/deb/build.sh`) because `packaging/deb/build.sh` is tracked as `100644` on `main`. Direct build check `UV_BINARY="$(command -v uv)" bash packaging/deb/build.sh --out "$TMPDIR"` succeeded (`model3d_0.2.0_amd64.deb`), and `dpkg-deb` + `diff -u` confirmed `./usr/share/icons/hicolor/scalable/apps/model3d.svg` matches `packaging/deb/model3d.svg` verbatim alongside `model3d.desktop`. |
+| `US-02 / AC-01` | Run `gh repo view ronald32acunadev/Model3dCreation --json description,homepageUrl,repositoryTopics` and compare against approved metadata. | **Passed.** Verified exact approved description and all 12 topics live on `ronald32acunadev/Model3dCreation`. |
+| `US-02 / AC-02` | Confirm `homepageUrl` unchanged and map each topic to verified repository files. | **Passed.** `homepageUrl` remained `""`; all 12 topics map to documented components (`client/`, `engine/`, `packaging/`, `README.md`). |
+| `US-03 / AC-01` | Validate `docs/assets/model3d-heading.svg` XML and palette; verify heading accents appear on headings only with no `<style>` or `style=""` attributes in `README.md`. | **Passed.** Valid XML/SVG using `#6366f1`, `#a5b4fc`, `#4338ca`, `#f1f2f6`, `#9aa0a6` (no black); rendered on GitHub Dark (`#0d1117`) and Light (`#ffffff`) backgrounds via `QtSvg` and visually checked. Applied to all 19 headings (1 H1, 9 H2, 9 H3) with zero `<style>` or `style=` attributes. |
+| `US-03 / AC-02` | Inspect `README.md` header image path, alt text, badge hex colors, and Mermaid `themeVariables` against `theme.py` and the icon palette. | **Passed.** Header uses `docs/assets/model3d-logo.jpg` (`width="120"`) with alt text; badges use `#6366f1` / `#4338ca`; Mermaid `init` JSON parses cleanly with `#6366f1`, `#f1f2f6`, `#a5b4fc`, `#9aa0a6`. |
+| `US-03 / AC-03` | Run a verification script checking all relative paths, image paths, `docs/Api/README.md` link, and TOC heading anchors in `README.md`; check Mermaid syntax. | **Passed (Mermaid CLI manual-only).** 0 missing paths, 0 broken anchors, 0 unlabeled code fences, `docs/Api/README.md` linked, 19,846 bytes (< 500 KiB). `mmdc` is not installed locally so live Mermaid CLI rendering is manual-only. |
+| `US-03 / AC-04` | Cross-check package versions (`pyproject.toml`), scripts, and `update-readme` best-practices checklist items (`C1–C7`, `S1–S5`, `L1–L7`). | **Passed (`S4` gap noted).** All 4 `pyproject.toml` versions and Python requirements match `README.md`; `C1–C6`, `S1–S3`, `S5`, `L1–L6` pass; `C7`, `L7` n/a; `S4` gap: repository has no `LICENSE` file. |
