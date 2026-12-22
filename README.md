@@ -1,21 +1,46 @@
+<a id="top"></a>
+
 <div align="center">
 
 <img src="docs/assets/model3d-logo.jpg" alt="Model3D minimalist 3D cube and voice icon" width="120" />
 
-# <img src="docs/assets/model3d-heading.svg" alt="" width="36">Model3D
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/model3d-dark.svg" />
+    <img src="docs/assets/titles/model3d-light.svg" alt="Model3D" height="48" />
+  </picture>
+</h1>
 
-**Local desktop app and GPU engine that turn an image into a textured, rigged 3D model and character voice.**
+<p><strong>Local desktop app and GPU engine that turn an image into a textured, rigged 3D model and character voice.</strong></p>
 
-![Client 0.2.0](https://img.shields.io/badge/client-0.2.0-6366f1)
-![Engine 0.1.0](https://img.shields.io/badge/engine-0.1.0-6366f1)
-![Python 3.11](https://img.shields.io/badge/python-3.11-4338ca)
-![Platform Linux x86_64](https://img.shields.io/badge/platform-Linux%20x86__64-4338ca)
+<p>
+<img src="https://img.shields.io/badge/client-0.2.0-6366f1?style=for-the-badge&amp;labelColor=141518" alt="Client 0.2.0" />
+<img src="https://img.shields.io/badge/engine-0.1.0-6366f1?style=for-the-badge&amp;labelColor=141518" alt="Engine 0.1.0" />
+<img src="https://img.shields.io/badge/python-3.11-4338ca?style=for-the-badge&amp;labelColor=141518" alt="Python 3.11" />
+<img src="https://img.shields.io/badge/platform-Linux%20x86__64-4338ca?style=for-the-badge&amp;labelColor=141518" alt="Platform Linux x86_64" />
+</p>
+
+<p>
+<a href="#key-features"><strong>Features</strong></a> &bull;
+<a href="#architecture-and-how-it-works"><strong>Architecture</strong></a> &bull;
+<a href="#prerequisites-and-installation"><strong>Install</strong></a> &bull;
+<a href="#usage"><strong>Usage</strong></a> &bull;
+<a href="docs/Api/README.md"><strong>API Docs</strong></a>
+</p>
 
 </div>
 
 Model3D (developed in the `Model3dCreation` repository) is a PySide6 desktop application paired with a local FastAPI GPU engine that converts PNG/JPEG images into textured, optionally rigged and walk-animated 3D models, alongside a local Voice Studio for character speech. It solves the problem of generating, rigging, inspecting, exporting, and voicing 3D characters entirely on your own NVIDIA GPUs without cloud uploads or external rendering services. The repository contains four independent `uv` Python packages: `model3d-client`, `model3d-engine`, `model3d-contracts`, and `model3d-packaging`.
 
-## <img src="docs/assets/model3d-heading.svg" alt="" width="30">Contents
+<div align="center"><img src="docs/assets/model3d-heading.svg" width="28" alt="" /></div>
+
+<a id="contents"></a>
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/contents-dark.svg" />
+    <img src="docs/assets/titles/contents-light.svg" alt="Contents" height="34" />
+  </picture>
+</h2>
 
 - [Key Features](#key-features)
 - [Architecture and How It Works](#architecture-and-how-it-works)
@@ -26,7 +51,15 @@ Model3D (developed in the `Model3dCreation` repository) is a PySide6 desktop app
 - [Troubleshooting and Platform Notes](#troubleshooting-and-platform-notes)
 - [Support and Contributing](#support-and-contributing)
 
-## <img src="docs/assets/model3d-heading.svg" alt="" width="30">Key Features
+<div align="center"><img src="docs/assets/model3d-heading.svg" width="28" alt="" /></div>
+
+<a id="key-features"></a>
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/key-features-dark.svg" />
+    <img src="docs/assets/titles/key-features-light.svg" alt="Key Features" height="34" />
+  </picture>
+</h2>
 
 - **Local image-to-3D generation**: Supports both **Hunyuan3D 2.1** (separate shape and paint stages) and **TRELLIS.2** (combined shape + texture generation, preferred automatically by the desktop client when installed) with `draft`, `final`, and `high` quality presets.
 - **Automatic rigging, detailing, and animation**: Adds skeletons with **UniRig**, supports optional `detailed_face` and `sharper_texture` refinement passes (with `MODEL3D_GENERATOR=trellis2` and `rig: true`), and generates walk animations via the engine's animation tool.
@@ -35,7 +68,15 @@ Model3D (developed in the `Model3dCreation` repository) is a PySide6 desktop app
 - **Automatic GPU topology and VRAM management**: Probes NVIDIA GPUs with `nvidia-smi`, prefers headless cards, and automatically selects dual-GPU split, single-GPU resident, single-GPU swap, or shape-only execution modes.
 - **Desktop UX, setup wizard, and packaging**: Includes an MVVM PySide6 dark Fusion interface with English and Spanish UI translations, a first-run setup wizard, optional LAN API access with Bearer token auth, and Debian `.deb` packaging.
 
-## <img src="docs/assets/model3d-heading.svg" alt="" width="30">Architecture and How It Works
+<div align="center"><img src="docs/assets/model3d-heading.svg" width="28" alt="" /></div>
+
+<a id="architecture-and-how-it-works"></a>
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/architecture-and-how-it-works-dark.svg" />
+    <img src="docs/assets/titles/architecture-and-how-it-works-light.svg" alt="Architecture and How It Works" height="34" />
+  </picture>
+</h2>
 
 The desktop client manages the engine lifecycle automatically: if an engine is already answering on the configured port, the client reuses it; otherwise, `EngineSupervisor` spawns `engine/.venv/bin/python -m model3d_engine` and streams job progress over WebSockets. Each heavy GPU stage runs in an isolated worker process or dedicated vendor virtual environment (`vendor/Hunyuan3D-2.1`, `vendor/TRELLIS.2`, `vendor/UniRig`, `vendor/Qwen3-TTS`) so CUDA contexts stay clean and timeouts can terminate stuck subprocess trees.
 
@@ -75,7 +116,15 @@ At startup, [`engine/src/model3d_engine/gpu/modes.py`](engine/src/model3d_engine
 | `shape_only` | One GPU fits shape only | Generates untextured meshes (`"texture": false` required) |
 | `unsupported` | No supported NVIDIA GPU or insufficient free VRAM | Engine starts in error state and returns HTTP `503` for generation jobs |
 
-## <img src="docs/assets/model3d-heading.svg" alt="" width="30">Prerequisites and Installation
+<div align="center"><img src="docs/assets/model3d-heading.svg" width="28" alt="" /></div>
+
+<a id="prerequisites-and-installation"></a>
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/prerequisites-and-installation-dark.svg" />
+    <img src="docs/assets/titles/prerequisites-and-installation-light.svg" alt="Prerequisites and Installation" height="34" />
+  </picture>
+</h2>
 
 > [!IMPORTANT]
 > **Linux x86_64 with an NVIDIA GPU** is the primary target. The engine requires **Python 3.11**, an NVIDIA driver (`nvidia-smi`), **CUDA 13** (installed automatically by `setup-ubuntu.sh` into `~/.local/share/model3d/cuda-13.2`), and at least **100 GB of free disk space** next to the repository for virtual environments and downloaded model weights. On macOS and Windows, the setup scripts install the desktop client only (engine support on Windows is not enabled in `engine/pyproject.toml`).
@@ -132,7 +181,15 @@ Install the resulting package from `dist/model3d_0.2.0_amd64.deb`:
 sudo apt install ./dist/model3d_0.2.0_amd64.deb
 ```
 
-## <img src="docs/assets/model3d-heading.svg" alt="" width="30">Usage
+<div align="center"><img src="docs/assets/model3d-heading.svg" width="28" alt="" /></div>
+
+<a id="usage"></a>
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/usage-dark.svg" />
+    <img src="docs/assets/titles/usage-light.svg" alt="Usage" height="34" />
+  </picture>
+</h2>
 
 ### <img src="docs/assets/model3d-heading.svg" alt="" width="24">Launch the Desktop App
 
@@ -208,7 +265,15 @@ By default, the engine listens on `http://127.0.0.1:8765` and enforces a `Loopba
 
 </details>
 
-## <img src="docs/assets/model3d-heading.svg" alt="" width="30">Project Structure and Storage Paths
+<div align="center"><img src="docs/assets/model3d-heading.svg" width="28" alt="" /></div>
+
+<a id="project-structure-and-storage-paths"></a>
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/project-structure-and-storage-paths-dark.svg" />
+    <img src="docs/assets/titles/project-structure-and-storage-paths-light.svg" alt="Project Structure and Storage Paths" height="34" />
+  </picture>
+</h2>
 
 ```text
 Model3dCreation/
@@ -238,7 +303,15 @@ Model3dCreation/
 | `<MODEL3D_HOME>/logs/engine.log` | Combined stdout/stderr log for the client-managed engine process |
 | `<MODEL3D_HOME>/setup-logs/` | Per-step installation logs written by `scripts/setup/setup_repo.py` |
 
-## <img src="docs/assets/model3d-heading.svg" alt="" width="30">Development and Testing
+<div align="center"><img src="docs/assets/model3d-heading.svg" width="28" alt="" /></div>
+
+<a id="development-and-testing"></a>
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/development-and-testing-dark.svg" />
+    <img src="docs/assets/titles/development-and-testing-light.svg" alt="Development and Testing" height="34" />
+  </picture>
+</h2>
 
 Default test suites mock GPU workers and use a local fake FastAPI engine, so they run without model weights or physical GPUs:
 
@@ -275,7 +348,15 @@ client/scripts/update_translations.sh
 
 For feature specifications, architecture notes, and experimental kit-assembly workflows, see [`docs/userstories/`](docs/userstories/) and [`scripts/kit_assembly/README.md`](scripts/kit_assembly/README.md).
 
-## <img src="docs/assets/model3d-heading.svg" alt="" width="30">Troubleshooting and Platform Notes
+<div align="center"><img src="docs/assets/model3d-heading.svg" width="28" alt="" /></div>
+
+<a id="troubleshooting-and-platform-notes"></a>
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/troubleshooting-and-platform-notes-dark.svg" />
+    <img src="docs/assets/titles/troubleshooting-and-platform-notes-light.svg" alt="Troubleshooting and Platform Notes" height="34" />
+  </picture>
+</h2>
 
 - **Headless client tests fail to connect to display**: Prefix `pytest` with `QT_QPA_PLATFORM=offscreen` when running `client/` tests without an X11/Wayland session.
 - **LAN engine startup exits with code `2`**: Setting `MODEL3D_LAN_HOST` requires at least one key in `MODEL3D_API_KEYS`, and `MODEL3D_HOST` must remain a loopback address.
@@ -284,7 +365,15 @@ For feature specifications, architecture notes, and experimental kit-assembly wo
 - **macOS and Windows GPU generation**: `engine/pyproject.toml` currently restricts the engine environment to `linux` `x86_64`. On macOS and Windows, setup installs the desktop client only.
 - **Existing `.deb` install pointer when developing from a checkout**: If `~/.config/model3d/config.json` points to another install folder, launch with `XDG_CONFIG_HOME="$PWD/data/repo-xdg-config"` so the checkout runs against its own `data/` and `engine/.venv`.
 
-## <img src="docs/assets/model3d-heading.svg" alt="" width="30">Support and Contributing
+<div align="center"><img src="docs/assets/model3d-heading.svg" width="28" alt="" /></div>
+
+<a id="support-and-contributing"></a>
+<h2>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/titles/support-and-contributing-dark.svg" />
+    <img src="docs/assets/titles/support-and-contributing-light.svg" alt="Support and Contributing" height="34" />
+  </picture>
+</h2>
 
 - **Issues and questions**: Report bugs or request features in the [GitHub issue tracker](https://github.com/ronald32acunadev/Model3dCreation/issues).
 - **Maintainer**: Ronald Daniel Acuña Arias (`@ronald32acunadev`).

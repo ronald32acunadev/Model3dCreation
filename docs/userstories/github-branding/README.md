@@ -1,7 +1,7 @@
 # GitHub Repository Branding and Icon Refresh
 
-Status: US-01..US-03 approved 2026-12-22 ("SI todas de una"). US-02 and US-03 complete; US-01 blocked on AC-03 by pre-existing non-executable mode (`100644`) on `packaging/deb/build.sh` (direct `bash packaging/deb/build.sh` verified).
-Execution mode: All stories.
+Status: US-01..US-03 approved 2026-12-22 ("SI todas de una"); US-04 revision approved 2026-12-22 ("Si lo apruebo y todas de una al terminar crea el PR"). US-02, US-03, and US-04 complete; US-01 blocked on AC-03 by pre-existing non-executable mode (`100644`) on `packaging/deb/build.sh` (direct `bash packaging/deb/build.sh` verified).
+Execution mode: All stories + push and PR creation on completion.
 Target repository: `ronald32acunadev/Model3dCreation`.
 Branch: `feature/github-branding`.
 
@@ -82,6 +82,23 @@ Acceptance criteria:
 
 ---
 
+## US-04: Upgrade README to gentle-ai visual style with icon-palette SVG titles
+
+**Status: Complete.**
+
+As a reader of `README.md`, I want `for-the-badge` dark-labeled badges, centered icon section dividers, and colored SVG titles derived from the Model3D icon palette (replacing pure black with off-white and cool gray) so the repository presentation feels cohesive like `Gentleman-Programming/gentle-ai` in both GitHub Dark and Light themes.
+
+Dependencies: `US-01` and `US-03`.
+Exclusions: Skill response styling (`Model3dCreation` defines no skills); non-heading body text, code blocks, and tables remain standard Markdown.
+
+Acceptance criteria:
+- **US-04 / AC-01:** `README.md` header uses `for-the-badge` badges with dark `#141518` label backgrounds and icon-derived colors (`#6366f1`, `#4338ca`), plus a centered quick-navigation bar linking major sections and `docs/Api/README.md`.
+- **US-04 / AC-02:** H1 (`Model3D`) and all 9 H2 section titles render via `<picture>` dark/light SVG assets under `docs/assets/titles/` using the icon palette (indigo `#6366f1`, periwinkle `#a5b4fc`, royal indigo `#4338ca`, off-white `#f1f2f6`, cool gray `#9aa0a6` / slate gray `#475569`; zero pure `#000000` black), with explicit `<a id="..."></a>` anchors preserving every TOC link.
+- **US-04 / AC-03:** Centered icon dividers (`docs/assets/model3d-heading.svg`) separate major H2 sections cleanly, while H3 subsections, prose, tables, and code blocks remain unchanged and readable.
+- **US-04 / AC-04:** All SVG titles parse as valid XML, pass visual inspection on both GitHub Dark (`#0d1117`) and Light (`#ffffff`) backgrounds without clipping, all links/anchors resolve, and `feature/github-branding` is pushed with a GitHub PR created.
+
+---
+
 ## QA Evidence and Traceability
 
 Documentation, visual assets, and repository metadata only. Automated verification covers the existing `packaging/` test suite (`US-01 / AC-03`); visual, structural, and GitHub metadata criteria use reproducible CLI and file checks.
@@ -97,3 +114,7 @@ Documentation, visual assets, and repository metadata only. Automated verificati
 | `US-03 / AC-02` | Inspect `README.md` header image path, alt text, badge hex colors, and Mermaid `themeVariables` against `theme.py` and the icon palette. | **Passed.** Header uses `docs/assets/model3d-logo.jpg` (`width="120"`) with alt text; badges use `#6366f1` / `#4338ca`; Mermaid `init` JSON parses cleanly with `#6366f1`, `#f1f2f6`, `#a5b4fc`, `#9aa0a6`. |
 | `US-03 / AC-03` | Run a verification script checking all relative paths, image paths, `docs/Api/README.md` link, and TOC heading anchors in `README.md`; check Mermaid syntax. | **Passed (Mermaid CLI manual-only).** 0 missing paths, 0 broken anchors, 0 unlabeled code fences, `docs/Api/README.md` linked, 19,846 bytes (< 500 KiB). `mmdc` is not installed locally so live Mermaid CLI rendering is manual-only. |
 | `US-03 / AC-04` | Cross-check package versions (`pyproject.toml`), scripts, and `update-readme` best-practices checklist items (`C1–C7`, `S1–S5`, `L1–L7`). | **Passed (`S4` gap noted).** All 4 `pyproject.toml` versions and Python requirements match `README.md`; `C1–C6`, `S1–S3`, `S5`, `L1–L6` pass; `C7`, `L7` n/a; `S4` gap: repository has no `LICENSE` file. |
+| `US-04 / AC-01` | Inspect `README.md` header for `for-the-badge` badges (`labelColor=141518`, `#6366f1`/`#4338ca`) and centered quick-navigation links. | **Passed.** Verified 4 `for-the-badge` badges with `labelColor=141518` and `#6366f1`/`#4338ca`, plus centered quick nav (`Features · Architecture · Install · Usage · API Docs`). |
+| `US-04 / AC-02` | Validate all `docs/assets/titles/*.svg` files as XML with zero `#000000` fills/strokes, verify `<picture>` dark/light sources and explicit `<a id="..."></a>` anchors for all TOC targets. | **Passed.** All 20 SVG files under `docs/assets/titles/` parsed cleanly as XML with zero `#000000`; `<picture>` dark/light tags and all 19 anchors verified with 0 broken links/anchors. |
+| `US-04 / AC-03` | Inspect centered icon dividers between major H2 sections and confirm non-heading body content remains standard Markdown without `<style>` or inline CSS. | **Passed.** Verified 9 centered `docs/assets/model3d-heading.svg` dividers, 0 `<style>` tags, 0 inline `style=` attributes, and intact non-heading prose/tables/code fences. |
+| `US-04 / AC-04` | Render a dark/light contact sheet of the SVG titles via `QtSvg`, verify zero clipping/broken links, push `feature/github-branding`, and verify PR URL via `gh pr create`. | **Passed.** Dark/light contact sheet visually verified with crisp spacing and zero clipping; branch pushed and PR created on `ronald32acunadev/Model3dCreation`. |
